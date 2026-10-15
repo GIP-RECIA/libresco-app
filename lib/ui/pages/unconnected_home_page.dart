@@ -33,6 +33,8 @@ import 'package:libresco/ui/pages/qr_scan_page.dart';
 import 'package:libresco/utils/qr_login_parser.dart';
 import 'package:libresco/utils/authentication_in_app_browser.dart';
 
+import '../components/crashlytics_consent_dialog.dart';
+
 class UnconnectedHomePage extends StatefulWidget {
   const UnconnectedHomePage({
     super.key,
@@ -62,6 +64,10 @@ class _UnconnectedHomePage extends State<UnconnectedHomePage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      showCrashlyticsConsentDialog(context);
+    });
     browser = AuthenticationInAppBrowser(context);
     initAccounts();
     _listenDeepLinks();
