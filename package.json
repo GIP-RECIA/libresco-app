@@ -6,7 +6,7 @@
   "devDependencies": {
     "@commitlint/cli": "^21.2.4",
     "@commitlint/config-conventional": "^21.2.4",
-    "commit-and-tag-version": "^13.3.0",
+    "commit-and-tag-version": "^13.5.0",
     "husky": "^9.1.7"
   },
   "packageManager": "yarn@4.19.0"
