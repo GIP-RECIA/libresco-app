@@ -1,13 +1,18 @@
 plugins {
     id "com.android.application"
-    // START: FlutterFire Configuration
-    id 'com.google.gms.google-services'
-    id 'com.google.firebase.crashlytics'
-    // END: FlutterFire Configuration
     id "kotlin-android"
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id "dev.flutter.flutter-gradle-plugin"
 }
+
+// START: FlutterFire Configuration
+// Applique uniquement si le vrai google-services.json est present : sans lui
+// le build release n'embarque aucune configuration Firebase.
+if (file('google-services.json').exists()) {
+    apply plugin: 'com.google.gms.google-services'
+    apply plugin: 'com.google.firebase.crashlytics'
+}
+// END: FlutterFire Configuration
 
 dependencies {
     androidTestUtil "androidx.test:orchestrator:1.5.1"

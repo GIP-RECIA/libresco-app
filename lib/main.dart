@@ -14,6 +14,7 @@
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:libresco/objects/singletons/account.dart';
@@ -28,7 +29,6 @@ import 'package:libresco/utils/sanitizer.dart';
 import 'package:logging/logging.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
-import 'firebase_options.dart';
 import 'objects/singletons/crash_reporter.dart';
 
 final log = Logger('main');
@@ -110,16 +110,21 @@ Future<void> main({
   LoginService? loginService,
 }) async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
-  await CrashReporter().init();
-  initNotifications();
-  Logger.root.level = Level.ALL;
+  // Firebase desactive par defaut ; passer --dart-define=ENABLE_FIREBASE=true
+  // avec les fichiers de configuration natifs reels (google-services.json /
+  // GoogleService-Info.plist) pour l'activer.
+  if (const bool.fromEnvironment('ENABLE_FIREBASE')) {
+    await Firebase.initializeApp();
+    await CrashReporter().init();
+    initNotifications();
+  }
+  Logger.root.level = kDebugMode ? Level.ALL : Level.INFO;
   PackageInfo packageInfo = await PackageInfo.fromPlatform();
   Logger.root.onRecord.listen((record) {
     final message = sanitizeLogs(record.message);
-    CrashReporter().log(message);
+    if (const bool.fromEnvironment('ENABLE_FIREBASE')) {
+      CrashReporter().log(message);
+    }
     print('[${packageInfo.appName}][${record.loggerName}] - $message');
   });
   await AppConfig().loadConfig();

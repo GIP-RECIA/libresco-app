@@ -13,10 +13,8 @@
 // limitations under the License.
 
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:http/http.dart' as http;
-import 'package:http/io_client.dart';
 import 'package:libresco/objects/enums/user_info_loading_state.dart';
 import 'package:libresco/objects/service.dart';
 import 'package:libresco/objects/singletons/app_config.dart';
@@ -28,6 +26,7 @@ import 'package:logging/logging.dart';
 
 import '../objects/singletons/account.dart';
 import '../utils/sanitizer.dart';
+import '../utils/shared_http_client.dart';
 
 class PortalService {
   final log = Logger('PortalService');
@@ -41,7 +40,7 @@ class PortalService {
   Future<void> getAllPortlets() async {
     log.finer('Getting portlets...');
 
-    final client = IOClient(HttpClient());
+    final client = SharedHttpClient.io();
 
     Uri request = Uri.https(
       Account().domain,
@@ -55,14 +54,16 @@ class PortalService {
     log.finer('${AppConfig().portalCookieName}=${sanitize(Session().PortalSessionCookie, visibleCharacters: 3)}');
 
     if (await LoginService.instance.isAuthorizedByUPortal()) {
-      final http.Response res = await client.get(
-        request,
-        headers: <String, String>{
-          'Cookie': '${AppConfig().portalCookieName}=${Session().PortalSessionCookie}; '
-              '${AppConfig().portalIDCookieName}=${Session().IDPortalCookie}',
-          'Host': Account().domain
-        },
-      );
+      final http.Response res = await client
+          .get(
+            request,
+            headers: <String, String>{
+              'Cookie': '${AppConfig().portalCookieName}=${Session().PortalSessionCookie}; '
+                  '${AppConfig().portalIDCookieName}=${Session().IDPortalCookie}',
+              'Host': Account().domain
+            },
+          )
+          .timeout(SharedHttpClient.requestTimeout);
 
       if (res.statusCode == 200) {
         Map<String, int> fnameToCategory = {};
@@ -75,10 +76,12 @@ class PortalService {
           );
           log.finer('Getting service-info-api request : $requestServiceInfo');
 
-          final http.Response responseServiceInfo = await client.get(
-            requestServiceInfo,
-            headers: <String, String>{'Host': Account().domain},
-          );
+          final http.Response responseServiceInfo = await client
+              .get(
+                requestServiceInfo,
+                headers: <String, String>{'Host': Account().domain},
+              )
+              .timeout(SharedHttpClient.requestTimeout);
 
           final dynamic serviceInfo = json.decode(responseServiceInfo.body);
           for (var info in serviceInfo) {
@@ -230,7 +233,7 @@ class PortalService {
     log.info('Requesting API to switch portlet is favorite state');
     log.finer('${AppConfig().portalCookieName}=${sanitize(Session().PortalSessionCookie, visibleCharacters: 3)}');
 
-    final client = IOClient(HttpClient());
+    final client = SharedHttpClient.io();
 
     Uri request = Uri.https(
       Account().domain,
@@ -242,14 +245,16 @@ class PortalService {
     );
 
     if (await LoginService.instance.isAuthorizedByUPortal()) {
-      final http.Response res = await client.post(
-        request,
-        headers: <String, String>{
-          'Cookie': '${AppConfig().portalCookieName}=${Session().PortalSessionCookie}; '
-              '${AppConfig().portalIDCookieName}=${Session().IDPortalCookie}',
-          'Host': Account().domain
-        },
-      );
+      final http.Response res = await client
+          .post(
+            request,
+            headers: <String, String>{
+              'Cookie': '${AppConfig().portalCookieName}=${Session().PortalSessionCookie}; '
+                  '${AppConfig().portalIDCookieName}=${Session().IDPortalCookie}',
+              'Host': Account().domain
+            },
+          )
+          .timeout(SharedHttpClient.requestTimeout);
 
       if (res.statusCode == 200) {
         return true;
@@ -266,7 +271,7 @@ class PortalService {
     log.info('Getting user infos');
     log.finer('${AppConfig().portalCookieName}=${sanitize(Session().PortalSessionCookie, visibleCharacters: 3)}');
 
-    final client = IOClient(HttpClient());
+    final client = SharedHttpClient.io();
     Uri request = Uri.https(
       Account().domain,
       '/portail/api/v5-1/userinfo',
@@ -276,14 +281,16 @@ class PortalService {
       },
     );
 
-    final http.Response res = await client.get(
-      request,
-      headers: <String, String>{
-        'Cookie': '${AppConfig().portalCookieName}=${Session().PortalSessionCookie}; '
-            '${AppConfig().portalIDCookieName}=${Session().IDPortalCookie}',
-        'Host': Account().domain
-      },
-    );
+    final http.Response res = await client
+        .get(
+          request,
+          headers: <String, String>{
+            'Cookie': '${AppConfig().portalCookieName}=${Session().PortalSessionCookie}; '
+                '${AppConfig().portalIDCookieName}=${Session().IDPortalCookie}',
+            'Host': Account().domain
+          },
+        )
+        .timeout(SharedHttpClient.requestTimeout);
 
     if (res.statusCode == 200) {
       String base64url = res.body.split('.')[1];
@@ -302,7 +309,7 @@ class PortalService {
   }
 
   Future<Map<String, dynamic>?> getInfoEtab(List<String> sirens) async {
-    final client = IOClient(HttpClient());
+    final client = SharedHttpClient.io();
     Uri request = Uri.https(
       Account().domain,
       '${AppConfig().paramEtabContextPath}/rest/v2/structures/structs/',
@@ -311,7 +318,9 @@ class PortalService {
       },
     );
     log.finer('Making a request to etab API : $request');
-    final http.Response res = await client.get(request);
+    final http.Response res = await client
+        .get(request)
+        .timeout(SharedHttpClient.requestTimeout);
     if (res.statusCode == 200) {
       return json.decode(res.body);
     } else {

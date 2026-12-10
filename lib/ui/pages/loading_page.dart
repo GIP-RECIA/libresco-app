@@ -15,6 +15,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -29,6 +30,7 @@ import 'package:libresco/services/login_service.dart';
 import 'package:libresco/services/portal_service.dart';
 import 'package:libresco/ui/pages/unconnected_home_page.dart';
 import 'package:libresco/utils/sanitizer.dart';
+import 'package:libresco/utils/shared_http_client.dart';
 import 'package:logging/logging.dart';
 
 import '../../objects/singletons/account.dart';
@@ -94,8 +96,7 @@ class LoadingPageUtils {
 
   Future<String> obtainServiceTicket() async {
     log.fine('Obtaining service ticket from CAS');
-    final client = HttpClient();
-    client.userAgent = AppConfig().userAgent;
+    final client = SharedHttpClient.instance;
     var uri = Uri.https(
       AppConfig().casHost,
       '/cas/login',
@@ -109,7 +110,9 @@ class LoadingPageUtils {
     );
     log.finest('Making this request to CAS server : ${request.uri.toString()}');
     log.finest('Request headers are : ${sanitizeHeaders(request.headers, visibleCharacters: 3)}');
-    var response = await request.close();
+    var response = await request
+        .close()
+        .timeout(SharedHttpClient.requestTimeout);
     log.finest('Response status code from cas server : ${response.statusCode}');
     log.finest('Response headers: ${sanitizeHeaders(response.headers, visibleCharacters: 3)}');
     final String? location = response.headers.value(HttpHeaders.locationHeader);
@@ -148,16 +151,24 @@ class LoadingPageUtils {
   }
 
   Future<void> initFCM() async {
-    FirebaseMessaging messaging = FirebaseMessaging.instance;
-    await messaging.requestPermission();
-    String? token = await messaging.getToken();
-    if (token != null) {
-      await sendTokenToServer(token);
+    if (Firebase.apps.isEmpty) {
+      log.warning('Firebase is not initialized, FCM setup skipped');
+      return;
     }
-    // Send new token if it changes
-    FirebaseMessaging.instance.onTokenRefresh.listen((newToken) {
-      sendTokenToServer(newToken);
-    });
+    try {
+      FirebaseMessaging messaging = FirebaseMessaging.instance;
+      await messaging.requestPermission();
+      String? token = await messaging.getToken();
+      if (token != null) {
+        await sendTokenToServer(token);
+      }
+      // Send new token if it changes
+      FirebaseMessaging.instance.onTokenRefresh.listen((newToken) {
+        sendTokenToServer(newToken);
+      });
+    } catch (e) {
+      log.warning('FCM initialization failed : $e');
+    }
   }
 
   Future<void> loadDataFromAPI() async {
@@ -194,23 +205,20 @@ class LoadingPageUtils {
     if (loadingState == UserInfoLoadingState.success) {
       log.info('Data was loaded successfully, now exiting loading page...');
       final String uid = UserInfo().uid;
-      final bool exists = await SessionRepository.instance.doesAccountAlreadyExists(uid);
-      if (exists) {
-        log.warning(
-          "An account with uid ${sanitize(uid, visibleCharacters: 3)} already exists ! Cleaning the initial account...",
-        );
-        await SessionRepository.instance.deleteExistingProfile(
-          uid,
-          Account().id!,
-        );
-      }
-      await DnmaService.instance.mark(
-        AppConfig().dnmaDimension,
-        "Portail",
-        "https://${Account().domain}/portail/f/accueil/normal/render.uP",
-      );
-      // Once we are logged in we send our token to the notification server
-      initFCM();
+      // Independent post-login tasks run in parallel instead of serially
+      await Future.wait([
+        _persistAccountCleanup(uid),
+        _safeAsync(
+          DnmaService.instance.mark(
+            AppConfig().dnmaDimension,
+            "Portail",
+            "https://${Account().domain}/portail/f/accueil/normal/render.uP",
+          ),
+          'DNMA mark',
+        ),
+        // Once we are logged in we send our token to the notification server
+        _safeAsync(initFCM(), 'FCM init'),
+      ]);
       navigatorPush();
     } else if (loadingState == UserInfoLoadingState.refresh) {
       // We need to wait a little bit to make sur partial logout is finished
@@ -239,6 +247,27 @@ class LoadingPageUtils {
           duration: Duration(seconds: 10),
         ),
       );
+    }
+  }
+
+  Future<void> _persistAccountCleanup(String uid) async {
+    final bool exists = await SessionRepository.instance.doesAccountAlreadyExists(uid);
+    if (exists) {
+      log.warning(
+        "An account with uid ${sanitize(uid, visibleCharacters: 3)} already exists ! Cleaning the initial account...",
+      );
+      await SessionRepository.instance.deleteExistingProfile(
+        uid,
+        Account().id!,
+      );
+    }
+  }
+
+  Future<void> _safeAsync(Future<void> future, String what) async {
+    try {
+      await future;
+    } catch (e) {
+      log.warning('$what failed : $e');
     }
   }
 

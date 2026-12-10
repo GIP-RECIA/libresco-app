@@ -18,6 +18,7 @@ import 'dart:io';
 import 'package:libresco/objects/singletons/account.dart';
 import 'package:libresco/objects/singletons/app_config.dart';
 import 'package:libresco/utils/sanitizer.dart';
+import 'package:libresco/utils/shared_http_client.dart';
 import 'package:logging/logging.dart';
 
 import '../objects/singletons/session.dart';
@@ -90,7 +91,7 @@ class DnmaService {
     String fname,
     String url,
   ) async {
-    final client = HttpClient();
+    final client = SharedHttpClient.instance;
     client.userAgent = AppConfig().userAgent;
     final Uri uri = Uri.parse("https://${Account().domain}/dnma/api/v1/marquage");
     log.info("Sending mark request to $uri");
@@ -138,7 +139,9 @@ class DnmaService {
     );
     request.add(bytes);
     // Send request
-    final response = await request.close();
+    final response = await request
+        .close()
+        .timeout(SharedHttpClient.requestTimeout);
     log.fine("Status: ${response.statusCode}");
     return response.statusCode;
   }
@@ -186,6 +189,8 @@ class DnmaService {
 
       final client = HttpClient();
       client.userAgent = AppConfig().userAgent;
+      client.connectionTimeout = const Duration(seconds: 10);
+      client.idleTimeout = const Duration(seconds: 20);
       final cookies = DnmaRequestCookieStore();
 
       // Create and store TGC cookie for subsequent requests
@@ -219,7 +224,9 @@ class DnmaService {
           request.cookies.addAll(toSend);
 
           // Send request and read response
-          final response = await request.close();
+          final response = await request
+              .close()
+              .timeout(SharedHttpClient.requestTimeout);
           log.fine("Status: ${response.statusCode}");
 
           // Save received cookies
