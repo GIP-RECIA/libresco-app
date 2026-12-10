@@ -16,11 +16,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
-import 'package:http/io_client.dart';
 import 'package:libresco/objects/singletons/account.dart';
 import 'package:libresco/objects/singletons/app_config.dart';
 import 'package:libresco/objects/singletons/session.dart';
 import 'package:libresco/utils/sanitizer.dart';
+import 'package:libresco/utils/shared_http_client.dart';
 import 'package:logging/logging.dart';
 
 class LoginService {
@@ -31,6 +31,24 @@ class LoginService {
   static final LoginService _instance = LoginService._privateConstructor();
 
   static LoginService get instance => _instance;
+
+  /// Positive session checks are cached for this duration to avoid a
+  /// session.json round-trip on every service tap. The cache is keyed on
+  /// the cookie value, so a session change invalidates it automatically.
+  static const Duration _sessionCacheTtl = Duration(minutes: 5);
+  DateTime? _portalSessionValidUntil;
+  String? _portalSessionCookieUsed;
+  DateTime? _casSessionValidUntil;
+  String? _casSessionCookieUsed;
+
+  /// Une entrée de cache est valide si elle n'a pas expiré et si le cookie
+  /// courant est celui ayant servi à la valider (non vide).
+  static bool _cacheValid(DateTime? validUntil, String? cookieUsed, String currentCookie) {
+    return currentCookie.isNotEmpty &&
+        validUntil != null &&
+        validUntil.isAfter(DateTime.now()) &&
+        cookieUsed == currentCookie;
+  }
 
   Future<bool> isAuthorizedByUPortal() async {
     log.fine('Checking ${AppConfig().portalCookieName} validity...');
@@ -48,10 +66,16 @@ class LoginService {
       return false;
     }
 
+    final String portalCookie = Session().PortalSessionCookie;
+    if (_cacheValid(_portalSessionValidUntil, _portalSessionCookieUsed, portalCookie)) {
+      log.finer('Portal session validity served from cache');
+      return true;
+    }
+
     final String domain = Account().domain;
     log.finer('Domain for the user is $domain');
 
-    final client = IOClient(HttpClient());
+    final client = SharedHttpClient.io();
     Uri request = Uri.https(
       domain,
       '/portail/api/session.json',
@@ -60,14 +84,16 @@ class LoginService {
     log.finer('Making a request to portal : $request');
     log.finer('${AppConfig().portalCookieName}=${sanitize(Session().PortalSessionCookie, visibleCharacters: 3)}');
 
-    final http.Response res = await client.get(
-      request,
-      headers: <String, String>{
-        'Cookie': '${AppConfig().portalCookieName}=${Session().PortalSessionCookie}; '
-            '${AppConfig().portalIDCookieName}=${Session().IDPortalCookie}',
-        'Host': domain
-      },
-    );
+    final http.Response res = await client
+        .get(
+          request,
+          headers: <String, String>{
+            'Cookie': '${AppConfig().portalCookieName}=${Session().PortalSessionCookie}; '
+                '${AppConfig().portalIDCookieName}=${Session().IDPortalCookie}',
+            'Host': domain
+          },
+        )
+        .timeout(SharedHttpClient.requestTimeout);
 
     log.finest('Status code : ${res.statusCode}');
     log.finest('Body : ${sanitize(res.body, visibleCharacters: 3)}');
@@ -76,6 +102,8 @@ class LoginService {
     if (res.statusCode == 200) {
       if (json.decode(res.body)['person']['sessionKey'] != null) {
         log.fine('Portal session is valid !');
+        _portalSessionValidUntil = DateTime.now().add(_sessionCacheTtl);
+        _portalSessionCookieUsed = portalCookie;
         return true;
       }
       log.fine('Portal session is guest -> Invalid');
@@ -131,8 +159,11 @@ class LoginService {
   /// Used to check if the user has a CAS Session
   Future<bool> hasCASSession() async {
     log.finer('Checking if user is connected to CAS');
-    final client = HttpClient();
-    client.userAgent = AppConfig().userAgent;
+    if (_cacheValid(_casSessionValidUntil, _casSessionCookieUsed, Session().CASSessionCookie)) {
+      log.finer('CAS session validity served from cache');
+      return true;
+    }
+    final client = SharedHttpClient.instance;
     var uri = Uri.https(
       AppConfig().casHost,
       '/cas/login',
@@ -147,14 +178,21 @@ class LoginService {
     log.finer('Making this request to CAS server : ${request.uri.toString()}');
     log.finer('Request headers are : ${sanitizeHeaders(request.headers, visibleCharacters: 3)}');
 
-    var response = await request.close();
-    String body = await response.transform(utf8.decoder).join();
+    var response = await request
+        .close()
+        .timeout(SharedHttpClient.requestTimeout);
+    String body = await response
+        .transform(utf8.decoder)
+        .join()
+        .timeout(SharedHttpClient.requestTimeout);
 
     log.finer('Response status code from cas server : ${response.statusCode}');
     log.finer('Response headers: ${sanitizeHeaders(response.headers, visibleCharacters: 3)}');
 
     if (body.contains('view-genericsuccess-security')) {
       log.fine('User is connected to CAS');
+      _casSessionValidUntil = DateTime.now().add(_sessionCacheTtl);
+      _casSessionCookieUsed = Session().CASSessionCookie;
       return true;
     }
 
@@ -167,7 +205,7 @@ class LoginService {
     bool partial,
   ) async {
     try {
-      final client = HttpClient();
+      final client = SharedHttpClient.instance;
       client.userAgent = AppConfig().userAgent;
 
       log.fine('Logging out the user from CAS');
@@ -191,7 +229,9 @@ class LoginService {
       );
       log.finer('Request headers are : ${sanitizeHeaders(casRequest.headers, visibleCharacters: 3)}');
 
-      var casResponse = await casRequest.close();
+      var casResponse = await casRequest
+          .close()
+          .timeout(SharedHttpClient.requestTimeout);
       log.finer('Response status code from cas server : ${casResponse.statusCode}');
       log.finer('Response headers: ${sanitizeHeaders(casResponse.headers, visibleCharacters: 3)}');
 
@@ -211,7 +251,9 @@ class LoginService {
         );
         portalRequest.headers.add('Host', domain);
 
-        var portalResponse = await portalRequest.close();
+        var portalResponse = await portalRequest
+            .close()
+            .timeout(SharedHttpClient.requestTimeout);
         log.finer('Response status code from portal : ${portalResponse.statusCode}');
         log.finer('Response headers: ${sanitizeHeaders(portalResponse.headers, visibleCharacters: 3)}');
       }
@@ -228,8 +270,7 @@ class LoginService {
     String idPortalCookie = '';
 
     /// Request 0 - initial request
-    final client = HttpClient();
-    client.userAgent = AppConfig().userAgent;
+    final client = SharedHttpClient.instance;
     var uri = Uri.https(
       AppConfig().casHost,
       '/cas/login',
@@ -248,7 +289,9 @@ class LoginService {
     log.finer('request headers : ${sanitizeHeaders(request.headers, visibleCharacters: 3)}');
 
     // Get the first response
-    var response = await request.close();
+    var response = await request
+        .close()
+        .timeout(SharedHttpClient.requestTimeout);
 
     // While we get a redirect
     while (response.isRedirect && requestCounter < 10) {
@@ -262,10 +305,15 @@ class LoginService {
         // So we remember the domain for the rest of the requests. Once we will obtain userinfos
         // it will not be necessary anymore
         if (requestCounter == 0 && uri.toString().startsWith(AppConfig().casBaseURL)) {
-          log.fine('Multidomain redirection detected on URL : ${uri.toString()}');
-          String service = (uri.toString().split("service=")[1]).split("/portail/Login")[0];
-          AppConfig().setUportalBaseURL(service);
-          log.fine('Base URL for next requests is set to $service');
+          final service = uri.queryParameters['service'];
+          final serviceUri = service == null ? null : Uri.tryParse(service);
+          if (serviceUri != null &&
+              (serviceUri.scheme == 'http' || serviceUri.scheme == 'https') &&
+              serviceUri.host.isNotEmpty) {
+            log.fine('Multidomain redirection detected on URL : ${uri.toString()}');
+            AppConfig().setUportalBaseURL('${serviceUri.scheme}://${serviceUri.host}');
+            log.fine('Base URL for next requests is set to ${serviceUri.scheme}://${serviceUri.host}');
+          }
         }
 
         //Configure the new request
@@ -310,7 +358,9 @@ class LoginService {
 
         requestCounter++;
 
-        response = await request.close();
+        response = await request
+            .close()
+            .timeout(SharedHttpClient.requestTimeout);
       }
     }
 

@@ -12,6 +12,10 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+import 'dart:async';
+
+import 'package:app_links/app_links.dart';
+import 'package:libresco/utils/login_link_parser.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -24,6 +28,7 @@ import 'package:libresco/services/login_service.dart';
 import 'package:libresco/ui/components/account_card.dart';
 import 'package:libresco/ui/pages/home_page.dart';
 import 'package:libresco/ui/pages/loading_page.dart';
+import 'package:libresco/ui/pages/qr_scan_page.dart';
 import 'package:libresco/utils/authentication_in_app_browser.dart';
 
 class UnconnectedHomePage extends StatefulWidget {
@@ -38,6 +43,8 @@ class UnconnectedHomePage extends StatefulWidget {
 class _UnconnectedHomePage extends State<UnconnectedHomePage> {
   List<AccountData> accounts = List.empty(growable: true);
   late InAppBrowser browser;
+  final AppLinks _appLinks = AppLinks();
+  StreamSubscription<Uri>? _deepLinkSub;
 
   final InAppBrowserSettings _browserSettings = InAppBrowserSettings(
     hideToolbarTop: true,
@@ -55,6 +62,30 @@ class _UnconnectedHomePage extends State<UnconnectedHomePage> {
     super.initState();
     browser = AuthenticationInAppBrowser(context);
     initAccounts();
+    _listenDeepLinks();
+  }
+
+  void _listenDeepLinks() {
+    _appLinks.getInitialLink().then(_handleDeepLink).catchError((Object e) {
+      // lien initial illisible : l'app démarre normalement sans deep link
+      return false;
+    });
+    _deepLinkSub = _appLinks.uriLinkStream.listen(_handleDeepLink);
+  }
+
+  bool _handleDeepLink(Uri? uri) {
+    final idpId = loginIdpIdFromUri(uri);
+    if (idpId == null) {
+      return false;
+    }
+    _openCasBrowser(idpId: idpId);
+    return true;
+  }
+
+  @override
+  void dispose() {
+    _deepLinkSub?.cancel();
+    super.dispose();
   }
 
   Future<void> initAccounts() async {
@@ -77,13 +108,17 @@ class _UnconnectedHomePage extends State<UnconnectedHomePage> {
     });
   }
 
-  void _openCasBrowser() {
+  void _openCasBrowser({String? idpId}) {
+    final loginUrl = '${AppConfig().casBaseURL}/cas/login'
+        '?service=${AppConfig().serviceURL}'
+        '${idpId != null ? '&idpId=$idpId' : ''}';
+    _openUrlInBrowser(loginUrl);
+  }
+
+  void _openUrlInBrowser(String url) {
     browser.openUrlRequest(
       urlRequest: URLRequest(
-        url: WebUri(
-          '${AppConfig().casBaseURL}/cas/login'
-          '?service=${AppConfig().serviceURL}',
-        ),
+        url: WebUri(url),
       ),
       settings: InAppBrowserClassSettings(
         browserSettings: _browserSettings,
@@ -141,7 +176,59 @@ class _UnconnectedHomePage extends State<UnconnectedHomePage> {
   }
 
   void _addAccount() {
-    _openCasBrowser();
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.qr_code_scanner),
+              title: const Text('Par QR code'),
+              subtitle: const Text('Scanner le QR code de connexion'),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                _scanQr();
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.login),
+              title: const Text('Par identifiants'),
+              subtitle: const Text('Connexion classique CAS'),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                _openCasBrowser();
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _scanQr() async {
+    final result = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => const QrScanPage()),
+    );
+    if (result == null || !mounted) return;
+    _handleScannedQr(result);
+  }
+
+  void _handleScannedQr(String value) {
+    final uri = Uri.tryParse(value);
+    var handled = false;
+    if (uri != null && uri.scheme == 'libresco') {
+      handled = _handleDeepLink(uri);
+    } else if (uri != null &&
+        (uri.scheme == 'http' || uri.scheme == 'https')) {
+      _openUrlInBrowser(value);
+      handled = true;
+    }
+    if (!handled) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('QR code non reconnu')),
+      );
+    }
   }
 
   @override
