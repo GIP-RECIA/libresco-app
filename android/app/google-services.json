@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "799875153909",
+    "project_id": "astral-pipe-500213-n9",
+    "storage_bucket": "astral-pipe-500213-n9.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:799875153909:android:b606bc6806101ff1d0eabc",
+        "android_client_info": {
+          "package_name": "fr.recia.ent.libresco.libresco"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyATR9Ueeuui4YO8XKoUmcSOMtrSPOhTnjE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
