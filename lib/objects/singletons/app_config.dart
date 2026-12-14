@@ -140,6 +140,19 @@ class AppConfig {
 
   String get casHost => casBaseURL.replaceFirst(RegExp(r'^https?://'), '');
 
+  /// Hôte CAS sans port — requis pour les domaines de cookies (RFC 6265).
+  String get casHostName => Uri.parse(casBaseURL).host;
+
+  /// Construit une URI vers le CAS en préservant scheme et port de
+  /// [casBaseURL]. `Uri.https(casHost, …)` perdrait le port et forcerait https.
+  Uri casUri(String path, [Map<String, String>? queryParameters]) {
+    final base = casBaseURL.replaceAll(RegExp(r'/+$'), '');
+    final uri = Uri.parse('$base$path');
+    return queryParameters == null
+        ? uri
+        : uri.replace(queryParameters: queryParameters);
+  }
+
   String get serviceURL => getAttribute('_serviceURL', _serviceURL);
 
   Map<String, String> get externalServices => getAttribute('_externalServices', _externalServices);

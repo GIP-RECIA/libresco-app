@@ -97,11 +97,7 @@ class LoadingPageUtils {
   Future<String> obtainServiceTicket() async {
     log.fine('Obtaining service ticket from CAS');
     final client = SharedHttpClient.instance;
-    var uri = Uri.https(
-      AppConfig().casHost,
-      '/cas/login',
-      {"service": AppConfig().serviceURL},
-    );
+    var uri = AppConfig().casUri('/cas/login', {'service': AppConfig().serviceURL});
     var request = await client.getUrl(uri);
     request.followRedirects = false;
     request.headers.add(

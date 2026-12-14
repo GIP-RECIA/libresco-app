@@ -26,7 +26,7 @@ class CustomCookiesManager {
       isHttpOnly: true,
       isSecure: true,
       sameSite: HTTPCookieSameSitePolicy.NONE,
-      domain: AppConfig().casHost,
+      domain: AppConfig().casHostName,
       path: '/cas',
     );
   }

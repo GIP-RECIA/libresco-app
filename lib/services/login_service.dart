@@ -164,10 +164,7 @@ class LoginService {
       return true;
     }
     final client = SharedHttpClient.instance;
-    var uri = Uri.https(
-      AppConfig().casHost,
-      '/cas/login',
-    );
+    var uri = AppConfig().casUri('/cas/login');
     var request = await client.getUrl(uri);
     request.followRedirects = false;
     request.headers.add(
@@ -209,15 +206,9 @@ class LoginService {
       client.userAgent = AppConfig().userAgent;
 
       log.fine('Logging out the user from CAS');
-      Uri casURI = Uri.https(AppConfig().casHost, '/cas/logout');
+      Uri casURI = AppConfig().casUri('/cas/logout');
       if (partial) {
-        casURI = Uri.https(
-          AppConfig().casHost,
-          '/cas/logout',
-          {
-            'partialLogout': 'true',
-          },
-        );
+        casURI = AppConfig().casUri('/cas/logout', {'partialLogout': 'true'});
       }
 
       log.finer('Making a request to CAS : $casURI');
@@ -271,12 +262,9 @@ class LoginService {
 
     /// Request 0 - initial request
     final client = SharedHttpClient.instance;
-    var uri = Uri.https(
-      AppConfig().casHost,
+    var uri = AppConfig().casUri(
       '/cas/login',
-      {
-        'service': '${Account().getBaseUrl()}/portail/Login',
-      },
+      {'service': '${Account().getBaseUrl()}/portail/Login'},
     );
     var request = await client.getUrl(uri);
     request.followRedirects = false;

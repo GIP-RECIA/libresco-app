@@ -78,7 +78,7 @@ class DnmaService {
       cookieName,
       cookieValue,
     );
-    cookie.domain = AppConfig().casHost;
+    cookie.domain = AppConfig().casHostName;
     cookie.path = "/cas";
     cookie.secure = true;
     cookie.httpOnly = true;
@@ -197,7 +197,7 @@ class DnmaService {
       final tgc = createCookie(
         AppConfig().casCookieName,
         Session().CASSessionCookie,
-        AppConfig().casHost,
+        AppConfig().casHostName,
         "/cas",
       );
       Uri current = Uri.parse('https://${Account().domain}/dnma/api/v1/auth');
