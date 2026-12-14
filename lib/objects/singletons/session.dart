@@ -13,10 +13,12 @@
 // limitations under the License.
 
 import 'package:libresco/repositories/session_repository.dart';
+import 'package:logging/logging.dart';
 
 import '../../utils/sanitizer.dart';
 
 class Session {
+  final log = Logger('Session');
   static final Session _instance = Session._internal();
 
   String _CASSessionCookie = '';
@@ -77,7 +79,9 @@ class Session {
   }
 
   void persist() {
-    SessionRepository.instance.flush();
+    SessionRepository.instance.flush().catchError((Object e) {
+      log.warning('Session persist failed : $e');
+    });
   }
 
   void clear({bool persist = false}) {

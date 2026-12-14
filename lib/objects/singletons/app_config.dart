@@ -160,6 +160,10 @@ class AppConfig {
     _uPortalBaseURL = value;
   }
 
+  void setCasBaseURL(String value) {
+    _casBaseURL = value;
+  }
+
   String get paramEtabContextPath => getAttribute('_paramEtabContextPath', _paramEtabContextPath);
 
   Set<String> get qrValidatorHosts => _qrValidatorHosts;

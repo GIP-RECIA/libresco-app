@@ -54,9 +54,9 @@ class SessionRepository {
 
   Future<void> flush() async {
     if (Account().id != null) {
-      update();
+      await update();
     } else {
-      insert();
+      await insert();
     }
   }
 

@@ -71,8 +71,13 @@ class QrLoginService {
 
   /// Cherche le cookie CAS dans la réponse et, s'il est posé par l'hôte CAS,
   /// l'enregistre dans [Session]. Renvoie true dans ce cas.
+  ///
+  /// La comparaison porte sur `authority` (hôte + port) en plus de `host` :
+  /// en dev, `casBaseURL` peut inclure un port (`http://localhost:8081`)
+  /// alors que `uri.host` ne le contient jamais.
   bool _captureCasCookie(Uri uri, HttpClientResponse response) {
-    if (uri.host != AppConfig().casHost) return false;
+    final casHost = AppConfig().casHost;
+    if (uri.host != casHost && uri.authority != casHost) return false;
     final rawCookies = response.headers['set-cookie'];
     if (rawCookies == null) return false;
     for (final raw in rawCookies) {
