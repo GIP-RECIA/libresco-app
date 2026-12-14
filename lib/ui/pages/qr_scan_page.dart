@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
@@ -65,6 +66,38 @@ class _QrScanPageState extends State<QrScanPage> {
     }
   }
 
+  /// En debug uniquement : saisie manuelle d'une URL de QR (test sans
+  /// caméra, simulateur, QR illisible). Le résultat passe par le même
+  /// `_handleScannedQr` que le scan réel.
+  Future<void> _enterUrlManually() async {
+    final controller = TextEditingController();
+    final value = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('URL du QR code'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(hintText: 'https://…'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Annuler'),
+          ),
+          TextButton(
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(controller.text.trim()),
+            child: const Text('Valider'),
+          ),
+        ],
+      ),
+    );
+    if (value == null || value.isEmpty || _handled || !mounted) return;
+    _handled = true;
+    Navigator.of(context).pop(value);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -73,6 +106,14 @@ class _QrScanPageState extends State<QrScanPage> {
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
         title: const Text('Scanner un QR code'),
+        actions: [
+          if (kDebugMode)
+            IconButton(
+              icon: const Icon(Icons.keyboard),
+              tooltip: 'Saisir une URL manuellement (debug)',
+              onPressed: _enterUrlManually,
+            ),
+        ],
       ),
       body: Stack(
         children: [

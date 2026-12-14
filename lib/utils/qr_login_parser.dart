@@ -29,18 +29,25 @@ final RegExp _qrTokenPattern = RegExp(r'^[a-zA-Z0-9]{64,256}$');
 /// Hôtes pour lesquels une URL `http` est tolérée (développement uniquement).
 const Set<String> _devHttpHosts = {'localhost', '127.0.0.1'};
 
-bool _isAllowedScheme(Uri uri) {
+bool _isAllowedScheme(Uri uri, Set<String> allowInsecureHttp) {
   if (uri.scheme == 'https') return true;
-  return uri.scheme == 'http' && _devHttpHosts.contains(uri.host);
+  return uri.scheme == 'http' &&
+      (_devHttpHosts.contains(uri.host) ||
+          allowInsecureHttp.contains(uri.host));
 }
 
 /// Indique si [uri] est une URL de connexion QRV exploitable :
-/// scheme https (http sur hôtes de dev uniquement), hôte dans
-/// [allowedHosts] (fail-closed si la liste est vide), chemin contenant
-/// `/cas/login`, paramètres `service` non vide et `qr_token` valide.
-bool isQrLoginUrl(Uri uri, Set<String> allowedHosts) {
+/// scheme https (http sur hôtes de dev et [allowInsecureHttp] — override
+/// de test `QRV_HOSTS` — uniquement), hôte dans [allowedHosts]
+/// (fail-closed si la liste est vide), chemin contenant `/cas/login`,
+/// paramètres `service` non vide et `qr_token` valide.
+bool isQrLoginUrl(
+  Uri uri,
+  Set<String> allowedHosts, {
+  Set<String> allowInsecureHttp = const {},
+}) {
   if (allowedHosts.isEmpty) return false;
-  if (!_isAllowedScheme(uri)) return false;
+  if (!_isAllowedScheme(uri, allowInsecureHttp)) return false;
   if (!allowedHosts.contains(uri.host)) return false;
   if (!uri.path.contains('/cas/login')) return false;
   final service = uri.queryParameters['service'];

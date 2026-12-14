@@ -4,4 +4,7 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Autorise le HTTP clair vers les hôtes de test locaux (QRV/CAS mock
+         en dev) ; les builds release ne sont pas concernés. -->
+    <application android:usesCleartextTraffic="true"/>
 </manifest>

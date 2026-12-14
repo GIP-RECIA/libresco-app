@@ -222,7 +222,11 @@ class _UnconnectedHomePage extends State<UnconnectedHomePage> {
     if (uri != null && uri.scheme == 'libresco') {
       handled = _handleDeepLink(uri);
     } else if (uri != null &&
-        isQrLoginUrl(uri, AppConfig().qrValidatorHosts)) {
+        isQrLoginUrl(
+          uri,
+          AppConfig().qrValidatorHosts,
+          allowInsecureHttp: AppConfig().qrValidatorHostsOverride,
+        )) {
       Navigator.push(
         context,
         MaterialPageRoute(

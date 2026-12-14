@@ -124,9 +124,19 @@ class AppConfig {
     return value;
   }
 
+  /// Surcharge de configuration pour les tests : `--dart-define=CAS_BASE_URL=…`
+  /// et `--dart-define=QRV_HOSTS=hote1,hote2`. Absents en production.
+  static const String _casBaseUrlOverride =
+      String.fromEnvironment('CAS_BASE_URL');
+  static const String _qrValidatorHostsOverride =
+      String.fromEnvironment('QRV_HOSTS');
+
   String get userAgent => getAttribute('_userAgent', _userAgent);
 
-  String get casBaseURL => getAttribute('_casBaseURL', _casBaseURL);
+  String get casBaseURL {
+    if (_casBaseUrlOverride.isNotEmpty) return _casBaseUrlOverride;
+    return getAttribute('_casBaseURL', _casBaseURL);
+  }
 
   String get casHost => casBaseURL.replaceFirst(RegExp(r'^https?://'), '');
 
@@ -166,7 +176,21 @@ class AppConfig {
 
   String get paramEtabContextPath => getAttribute('_paramEtabContextPath', _paramEtabContextPath);
 
-  Set<String> get qrValidatorHosts => _qrValidatorHosts;
+  /// Hôtes ajoutés via `--dart-define=QRV_HOSTS` : whitelistés pour la
+  /// détection QRV et autorisés en http clair (tests locaux uniquement,
+  /// jamais renseigné dans les builds de production).
+  Set<String> get qrValidatorHostsOverride {
+    if (_qrValidatorHostsOverride.isEmpty) return const {};
+    return _qrValidatorHostsOverride
+        .split(',')
+        .map((h) => h.trim())
+        .where((h) => h.isNotEmpty)
+        .toSet();
+  }
+
+  Set<String> get qrValidatorHosts {
+    return {..._qrValidatorHosts, ...qrValidatorHostsOverride};
+  }
 
   String get staticsPath => getAttribute('_staticsPath', _staticsPath);
 
