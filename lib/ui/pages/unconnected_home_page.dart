@@ -28,7 +28,9 @@ import 'package:libresco/services/login_service.dart';
 import 'package:libresco/ui/components/account_card.dart';
 import 'package:libresco/ui/pages/home_page.dart';
 import 'package:libresco/ui/pages/loading_page.dart';
+import 'package:libresco/ui/pages/qr_code_entry_page.dart';
 import 'package:libresco/ui/pages/qr_scan_page.dart';
+import 'package:libresco/utils/qr_login_parser.dart';
 import 'package:libresco/utils/authentication_in_app_browser.dart';
 
 class UnconnectedHomePage extends StatefulWidget {
@@ -219,6 +221,15 @@ class _UnconnectedHomePage extends State<UnconnectedHomePage> {
     var handled = false;
     if (uri != null && uri.scheme == 'libresco') {
       handled = _handleDeepLink(uri);
+    } else if (uri != null &&
+        isQrLoginUrl(uri, AppConfig().qrValidatorHosts)) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => QrCodeEntryPage(loginUri: uri),
+        ),
+      );
+      handled = true;
     } else if (uri != null &&
         (uri.scheme == 'http' || uri.scheme == 'https')) {
       _openUrlInBrowser(value);

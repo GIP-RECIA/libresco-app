@@ -38,6 +38,8 @@ class AppConfig {
   final String? _notificationServerUrl = "https://lycees.netocentre.fr/notif-push/token/register";
   String? _staticsPath = '/commun/app-mobile';
   final String _paramEtabContextPath = "/paramuseretab";
+  // TODO RECIA : ajouter les hôtes QRV de prod/préprod quand communiqués
+  final Set<String> _qrValidatorHosts = {'localhost', '127.0.0.1'};
   final Map<String, String> _externalServices = {
     'PRONOTE': 'pronote://',
   };
@@ -160,6 +162,8 @@ class AppConfig {
 
   String get paramEtabContextPath => getAttribute('_paramEtabContextPath', _paramEtabContextPath);
 
+  Set<String> get qrValidatorHosts => _qrValidatorHosts;
+
   String get staticsPath => getAttribute('_staticsPath', _staticsPath);
 
   bool get cache => _cache;
@@ -201,6 +205,7 @@ class AppConfig {
         '_dnmaDimension: $_dnmaDimension, '
         '_markedFnames: $_markedFnames, '
         '_uPortalBaseURL: $_uPortalBaseURL, '
+        '_qrValidatorHosts: $_qrValidatorHosts, '
         '_staticsBaseURL: $_staticsPath, '
         '_cache: $_cache'
         '}';
