@@ -12,9 +12,12 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'package:libresco/utils/login_link_parser.dart';
 
@@ -81,6 +84,28 @@ class _QrScanPageState extends State<QrScanPage> {
           decoration: const InputDecoration(hintText: 'https://…'),
         ),
         actions: [
+          TextButton(
+            onPressed: () async {
+              // Le pasteboard et NSUserDefaults du simulateur ne se
+              // propagent pas de façon fiable : repli sur un fichier
+              // `qrv_debug_url.txt` déposé dans Documents/ du conteneur
+              // (accessible depuis le filesystem hôte du Mac).
+              try {
+                final docs = await getApplicationDocumentsDirectory();
+                final file = File('${docs.path}/qrv_debug_url.txt');
+                final text = file.existsSync()
+                    ? file.readAsStringSync().trim()
+                    : '';
+                debugPrint('QRV-DEBUG file url: ${text.length} chars');
+                if (text.isNotEmpty) {
+                  Navigator.of(dialogContext).pop(text);
+                }
+              } catch (e) {
+                debugPrint('QRV-DEBUG file error: $e');
+              }
+            },
+            child: const Text('Coller'),
+          ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
             child: const Text('Annuler'),
