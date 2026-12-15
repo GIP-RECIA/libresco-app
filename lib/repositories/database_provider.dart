@@ -26,6 +26,10 @@ class DatabaseProvider {
 
   static final String tableName = 'user_data';
 
+  // Build flag: --dart-define=NO_SQLCIPHER=true produit une base SQLite non
+  // chiffree (build temporaire Apple en attendant la declaration ANSSI).
+  static const bool plainDatabase = bool.fromEnvironment('NO_SQLCIPHER');
+
   Database? _database;
 
   Future<Database> get db async {
@@ -36,14 +40,18 @@ class DatabaseProvider {
   }
 
   Future<Database> _initDB() async {
-    final storage = FlutterSecureStorage();
-    String? key = await storage.read(key: 'libresco_db_key');
-    if (key == null) {
-      key = generateRandomKey();
-      await storage.write(key: 'libresco_db_key', value: key);
+    String? key;
+    if (!plainDatabase) {
+      final storage = FlutterSecureStorage();
+      key = await storage.read(key: 'libresco_db_key');
+      if (key == null) {
+        key = generateRandomKey();
+        await storage.write(key: 'libresco_db_key', value: key);
+      }
     }
 
-    final path = join(await getDatabasesPath(), 'libresco.db');
+    final dbName = plainDatabase ? 'libresco_plain.db' : 'libresco.db';
+    final path = join(await getDatabasesPath(), dbName);
 
     return await openDatabase(
       path,
