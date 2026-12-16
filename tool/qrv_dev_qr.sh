@@ -11,9 +11,10 @@ set -euo pipefail
 
 QRV="${QRV_URL:-http://127.0.0.1:8081}"
 SVC_URL="${CAS_URL:-http://127.0.0.1:18099/cas/login}"
+QRV_AUTH="${QRV_AUTH:?définir QRV_AUTH='user:password' du client MCE de test}"
 OUT_DIR="${1:-$HOME/Desktop}"
 
-RESP=$(curl -fsS -m 5 -u mce-client:s3cret -X POST "$QRV/api/generate" \
+RESP=$(curl -fsS -m 5 -u "$QRV_AUTH" -X POST "$QRV/api/generate" \
   -H "Content-Type: application/json" -d '{"uid":"testdevice"}')
 TOKEN=$(echo "$RESP" | python3 -c "import json,sys; print(json.load(sys.stdin)['token'])")
 CODE=$(echo "$RESP" | python3 -c "import json,sys; print(json.load(sys.stdin)['code'])")
