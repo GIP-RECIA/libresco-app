@@ -14,11 +14,13 @@
 
 import 'dart:io';
 
+import 'package:app_settings/app_settings.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'package:libresco/ui/components/camera_permission_denied.dart';
 import 'package:libresco/utils/login_link_parser.dart';
 
 /// Scanne un QR code et renvoie sa valeur brute via [Navigator.pop].
@@ -33,17 +35,39 @@ class QrScanPage extends StatefulWidget {
   State<QrScanPage> createState() => _QrScanPageState();
 }
 
-class _QrScanPageState extends State<QrScanPage> {
+class _QrScanPageState extends State<QrScanPage>
+    with WidgetsBindingObserver {
   final MobileScannerController _controller = MobileScannerController(
     formats: const [BarcodeFormat.qrCode],
   );
   bool _handled = false;
   String? _error;
 
+  bool get _cameraPermissionDenied =>
+      _controller.value.error?.errorCode ==
+      MobileScannerErrorCode.permissionDenied;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _controller.dispose();
     super.dispose();
+  }
+
+  /// Au retour des réglages (permission éventuellement accordée),
+  /// relance le contrôleur : `MobileScanner` ne le fait pas de lui-même
+  /// quand la permission était refusée.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _cameraPermissionDenied) {
+      _controller.start();
+    }
   }
 
   void _onDetect(BarcodeCapture capture) {
@@ -140,44 +164,57 @@ class _QrScanPageState extends State<QrScanPage> {
             ),
         ],
       ),
-      body: Stack(
-        children: [
-          MobileScanner(controller: _controller, onDetect: _onDetect),
-          Center(
-            child: Container(
-              width: 240,
-              height: 240,
-              decoration: BoxDecoration(
-                border: Border.all(color: Colors.white, width: 2),
-                borderRadius: BorderRadius.circular(16),
-              ),
-            ),
-          ),
-          Positioned(
-            left: 24,
-            right: 24,
-            bottom: 48,
-            child: Column(
-              children: [
-                Text(
-                  'Placez le QR code de connexion dans le cadre',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        color: Colors.white,
-                      ),
-                ),
-                if (_error != null) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    _error!,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.orangeAccent),
+      body: ValueListenableBuilder<MobileScannerState>(
+        valueListenable: _controller,
+        builder: (context, scannerState, _) {
+          if (_cameraPermissionDenied) {
+            return CameraPermissionDenied(
+              onOpenSettings: () => AppSettings.openAppSettings(),
+              onRetry: () => _controller.start(),
+              onBack: () => Navigator.of(context).pop(),
+            );
+          }
+          return Stack(
+            children: [
+              MobileScanner(controller: _controller, onDetect: _onDetect),
+              Center(
+                child: Container(
+                  width: 240,
+                  height: 240,
+                  decoration: BoxDecoration(
+                    border: Border.all(color: Colors.white, width: 2),
+                    borderRadius: BorderRadius.circular(16),
                   ),
-                ],
-              ],
-            ),
-          ),
-        ],
+                ),
+              ),
+              Positioned(
+                left: 24,
+                right: 24,
+                bottom: 48,
+                child: Column(
+                  children: [
+                    Text(
+                      'Placez le QR code de connexion dans le cadre',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodyLarge
+                          ?.copyWith(color: Colors.white),
+                    ),
+                    if (_error != null) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        _error!,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: Colors.orangeAccent),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
