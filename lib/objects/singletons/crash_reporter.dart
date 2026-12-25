@@ -60,7 +60,7 @@ class CrashReporter {
     if (_consent == true) {
       await _crashlytics.setCrashlyticsCollectionEnabled(true);
     }
-    logger.info('Crashlytics enabled: ''${FirebaseCrashlytics.instance.isCrashlyticsCollectionEnabled}',);
+    logger.info('Crashlytics consent: $_consent');
   }
 
   Future<void> init() async {
@@ -103,10 +103,12 @@ class CrashReporter {
   }
 
   Future<void> log(String message) {
+    if (_consent != true) return Future.value();
     return _crashlytics.log(message);
   }
 
   Future<void> setUserId(String id) async {
+    if (_consent != true) return;
     await _crashlytics.setUserIdentifier(id);
   }
 
@@ -114,6 +116,7 @@ class CrashReporter {
     String key,
     Object value,
   ) async {
+    if (_consent != true) return;
     await _crashlytics.setCustomKey(key, value);
   }
 }

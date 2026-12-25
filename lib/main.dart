@@ -13,7 +13,6 @@
 // limitations under the License.
 
 import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -117,6 +116,7 @@ Future<void> main({
   if (const bool.fromEnvironment('ENABLE_FIREBASE')) {
     await Firebase.initializeApp();
     await CrashReporter().init();
+    await CrashReporter().refreshConsent();
     initNotifications();
   }
   Logger.root.level = kDebugMode ? Level.ALL : Level.INFO;
@@ -128,7 +128,6 @@ Future<void> main({
     }
     print('[${packageInfo.appName}][${record.loggerName}] - $message');
   });
-  await CrashReporter().refreshConsent();
   await AppConfig().loadConfig();
   final app = await buildApp();
   runApp(app);

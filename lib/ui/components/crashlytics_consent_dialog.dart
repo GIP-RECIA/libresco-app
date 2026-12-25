@@ -3,6 +3,10 @@ import '../../objects/singletons/crash_reporter.dart';
 
 Future<void> showCrashlyticsConsentDialog(BuildContext context, ) async {
 
+  // Sans Firebase, le consentement est sans objet et resterait null :
+  // ne jamais afficher le dialogue dans ce cas.
+  if (!const bool.fromEnvironment('ENABLE_FIREBASE')) return;
+
   // Si l'utlisateur a choisi, alors on n'affiche rien, sinon on le fait choisir
   if (CrashReporter().consent == null) {
     final accepted = await showDialog<bool>(
