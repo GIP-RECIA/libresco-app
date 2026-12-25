@@ -35,8 +35,7 @@ class QrScanPage extends StatefulWidget {
   State<QrScanPage> createState() => _QrScanPageState();
 }
 
-class _QrScanPageState extends State<QrScanPage>
-    with WidgetsBindingObserver {
+class _QrScanPageState extends State<QrScanPage> {
   final MobileScannerController _controller = MobileScannerController(
     formats: const [BarcodeFormat.qrCode],
   );
@@ -48,36 +47,15 @@ class _QrScanPageState extends State<QrScanPage>
       MobileScannerErrorCode.permissionDenied;
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-  }
-
-  @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     _controller.dispose();
     super.dispose();
   }
 
-  /// Au retour des réglages (permission éventuellement accordée),
-  /// relance le contrôleur : `MobileScanner` ne le fait pas de lui-même
-  /// quand la permission était refusée. Le retry est différé d'une frame
-  /// et les erreurs absorbées : `start()` jette
-  /// `controllerInitializing` si le premier start est encore en vol.
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed || !_cameraPermissionDenied) {
-      return;
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_cameraPermissionDenied) return;
-      _controller.start().catchError((Object e) {
-        debugPrint('QR scan : retry caméra impossible : $e');
-      });
-    });
-  }
-
+  /// Relance le contrôleur après retour des réglages ou nouvelle
+  /// tentative. `MobileScanner` ne redémarre pas seul quand la
+  /// permission était refusée. Erreurs absorbées : `start()` jette
+  /// `controllerInitializing` si un start est encore en vol.
   void _retryCameraStart() {
     _controller.start().catchError((Object e) {
       debugPrint('QR scan : démarrage caméra impossible : $e');
