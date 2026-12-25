@@ -62,12 +62,26 @@ class _QrScanPageState extends State<QrScanPage>
 
   /// Au retour des réglages (permission éventuellement accordée),
   /// relance le contrôleur : `MobileScanner` ne le fait pas de lui-même
-  /// quand la permission était refusée.
+  /// quand la permission était refusée. Le retry est différé d'une frame
+  /// et les erreurs absorbées : `start()` jette
+  /// `controllerInitializing` si le premier start est encore en vol.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && _cameraPermissionDenied) {
-      _controller.start();
+    if (state != AppLifecycleState.resumed || !_cameraPermissionDenied) {
+      return;
     }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_cameraPermissionDenied) return;
+      _controller.start().catchError((Object e) {
+        debugPrint('QR scan : retry caméra impossible : $e');
+      });
+    });
+  }
+
+  void _retryCameraStart() {
+    _controller.start().catchError((Object e) {
+      debugPrint('QR scan : démarrage caméra impossible : $e');
+    });
   }
 
   void _onDetect(BarcodeCapture capture) {
@@ -170,7 +184,7 @@ class _QrScanPageState extends State<QrScanPage>
           if (_cameraPermissionDenied) {
             return CameraPermissionDenied(
               onOpenSettings: () => AppSettings.openAppSettings(),
-              onRetry: () => _controller.start(),
+              onRetry: _retryCameraStart,
               onBack: () => Navigator.of(context).pop(),
             );
           }
